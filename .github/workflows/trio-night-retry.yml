@@ -1,0 +1,39 @@
+name: Trio Night Retry
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15,45 2-4 * * *'
+      timezone: 'America/Toronto'
+    - cron: '15 5 * * *'
+      timezone: 'America/Toronto'
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Check and retry Trio build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: '49880810428'
+        run: |
+          RESULT=$(gh run view "$RUN_ID" \
+            --repo "$GITHUB_REPOSITORY" \
+            --json status,conclusion \
+            --jq '.status + ":" + (.conclusion // "")')
+
+          echo "Current status: $RESULT"
+
+          if [[ "$RESULT" == "completed:failure" ]]; then
+            echo "Retrying Trio build..."
+            gh run rerun "$RUN_ID" \
+              --repo "$GITHUB_REPOSITORY"
+          else
+            echo "No retry needed."
+          fi
